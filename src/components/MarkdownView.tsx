@@ -162,16 +162,24 @@ function Heading({ as: Tag, id, children }: { as: 'h2' | 'h3' | 'h4'; id?: strin
   )
 }
 
+// Relative PDF links ("./resume.pdf") download through /api/asset, like images.
+function Link({ href, children }: { href?: string; children?: ReactNode }) {
+  const fileId = useContext(FileIdContext)
+  const pdf = !!href && fileId && !SCHEME.test(href) && !href.startsWith('/') && /\.pdf$/i.test(href)
+  if (pdf) return <a href={`/api/asset/${fileId}?p=${encodeURIComponent(href)}`} download>{children}</a>
+  return (
+    <a href={href} target={href?.startsWith('#') ? undefined : '_blank'} rel="noreferrer">
+      {children}
+    </a>
+  )
+}
+
 const components: Components = {
   pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
   h2: ({ id, children }) => <Heading as="h2" id={id}>{children}</Heading>,
   h3: ({ id, children }) => <Heading as="h3" id={id}>{children}</Heading>,
   h4: ({ id, children }) => <Heading as="h4" id={id}>{children}</Heading>,
-  a: ({ href, children }) => (
-    <a href={href} target={href?.startsWith('#') ? undefined : '_blank'} rel="noreferrer">
-      {children}
-    </a>
-  ),
+  a: ({ href, children }) => <Link href={href}>{children}</Link>,
   table: ({ node, children }) => <Table rows={countRows(node as HastNode | undefined)}>{children}</Table>,
   img: ({ src, alt, title }) => <Img src={typeof src === 'string' ? src : undefined} alt={alt} title={title} />,
 }
