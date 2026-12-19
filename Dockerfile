@@ -10,17 +10,21 @@ RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm build
 
-FROM node:24-slim
+FROM node:24-alpine
 # git reads the roadmap repos' HEAD for action tokens. The repos are host-owned
 # read-only mounts, so trust them or git refuses with "dubious ownership".
-RUN apt-get update && apt-get install -y --no-install-recommends git \
-    && rm -rf /var/lib/apt/lists/* \
+RUN apk add --no-cache git \
     && git config --system --add safe.directory '*'
 WORKDIR /app
+# Run the built server with plain node: only production deps, no Vite.
+RUN corepack enable && corepack prepare pnpm@10.6.5 --activate
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile --prod --ignore-scripts && pnpm store prune
+COPY --from=build /app/dist ./dist
+COPY bin/serve-built.mjs ./bin/serve-built.mjs
 ENV NODE_ENV=production \
     ASSET_SERVE_HOME=/data \
     ASSET_SERVE_HOST=0.0.0.0 \
     ASSET_SERVE_PORT=7777
-COPY --from=build /app /app
 EXPOSE 7777
-CMD ["node", "node_modules/vite/bin/vite.js", "preview", "--port", "7777", "--strictPort"]
+CMD ["node", "bin/serve-built.mjs"]
